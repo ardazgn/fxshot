@@ -246,7 +246,7 @@ callback/url delivery are still buffered.
   the cap is tied to `upload.latentBytesPerSecond` (1 MiB/s by default, about 8 Mbit/s for a 5-minute clip). Raise it
   (for example to 2-4 MiB/s) for better long-clip quality if your players' upload bandwidth allows.
 - Discord targets still take at most 20 MiB, so a clip sent there is limited by that, however long it is (see
-  `overflow` below). The server does not hold a clip in memory: every piece is written at its byte offset into
+  [`overflow`](#s3--cloudflare-r2)). The server does not hold a clip in memory: every piece is written at its byte offset into
   `captures/.tmp/<id>.part`; when the clip is complete the file gets its WebM duration, is hashed and is moved to its
   final name (leftover `.tmp` files are removed at startup).
 
@@ -347,7 +347,7 @@ The server checks the ACE of every action; the panel only hides what you may not
 - **Gallery**: filter by player (id or name), kind, source, flagged; thumbnails load more as you scroll. The viewer shows image or video, metadata, targets with links, SHA-256 with a Verify button, and Flag, Delete, Send to target, Copy link (https links only).
 - Captures that went only to Discord (reports, for example) play in the viewer straight from Discord. Discord's links expire after about a day; fxshot renews them through the same webhook. It stops working when the message or the webhook is deleted, and Verify needs the file on the server: add `"disk"` to the targets to keep a copy.
 - **Clean up** (Gallery, needs `fxshot.manage`): delete many captures at once by player, kind, age and amount (the oldest 10/50/100, the oldest until 1/5/10 GB are freed, or everything that matches). It shows what would go before you confirm; starred captures stay unless you say otherwise. Copies on Discord or other targets are not touched.
-- **Live**: watch up to `live.maxWatchPerAdmin` players at once in a grid, with quality selector, adaptive bitrate, WebRTC or relay transport, and recording. See "Live view" below.
+- **Live**: watch up to `live.maxWatchPerAdmin` players at once in a grid, with quality selector, adaptive bitrate, WebRTC or relay transport, and recording. See [Live view](#live-view).
 
 Media streaming: files are sent from the server over latent events at `panel.mediaBytesPerSecond` (default 4 MiB/s), 256 KiB pieces, one transfer per admin. Videos start playing after about 1 MiB; a 400 MB clip takes about 100 s to arrive fully. If an entry was uploaded to an S3/R2 target with an https link, the panel loads that link directly instead.
 
