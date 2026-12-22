@@ -1,0 +1,30 @@
+{
+  "saveDir": "captures",
+  "compatFileNameRoot": "captures",
+  "maxImageBytes": 15728640,
+  "maxVideoBytes": 52428800,
+  "maxClipSeconds": 30,
+  "maxFps": 60,
+  "maxVideoHeight": 1080,
+  "defaultClip": { "duration": 10, "fps": 30, "height": 1080, "maxBytes": "auto", "quality": "high" },
+  "defaultImage": { "encoding": "png", "quality": 0.92 },
+  "requestTimeoutSeconds": 20,
+  "rateLimit": { "imagesPerMinute": 6, "clipsPerMinute": 2, "maxPendingGlobal": 32 },
+  "upload": { "mode": "auto", "chunkBytes": 819200, "latentBytesPerSecond": 1048576 },
+  "targets": {
+    "reports": { "type": "discord", "webhook": "convar:fxshot_webhook_reports", "maxBytes": 20971520 },
+    "archive": { "type": "http", "url": "convar:fxshot_http_archive", "field": "file", "headers": {} }
+  },
+  "commands": { "enabled": true, "screenshot": "fxshot", "clip": "fxclip", "replay": "fxreplay", "verify": "fxverify", "defaultTarget": "disk" },
+  "compat": { "aliasScreenshotBasicExports": true },
+  "locale": "en",
+  "retention": { "days": 30, "maxTotalBytes": "20gb", "keepFlagged": true, "warnTotalBytes": "10gb" },
+  "signing": { "enabled": true },
+  "thumbnails": true,
+  "watermark": { "enabled": false, "text": "{server} | {date} {time} | #{id} {name}", "position": "bottom-right", "opacity": 0.7, "size": 0.022 },
+  "replay": { "enabled": false, "seconds": 30, "fps": 20, "height": 540, "bitrate": 0, "keyframeSeconds": 1, "maxAfterSeconds": 10, "hud": true },
+  "live": { "enabled": true, "fps": 15, "height": 480, "bitrate": 900000, "keyframeSeconds": 2, "maxSessions": 4, "maxMinutes": 15, "bytesPerSecond": 262144, "notifyPlayer": false,
+    "transport": "relay", "iceServers": [{ "urls": "stun:stun.cloudflare.com:3478" }], "rtcTimeoutSeconds": 6, "maxHeight": 1080, "maxFps": 60, "minBitrate": 150000, "maxBitrate": 6000000, "maxWatchPerAdmin": 4 },
+  "panel": { "enabled": true, "command": "fxpanel", "pageSize": 24, "mediaBytesPerSecond": 4194304, "accent": "#228be6" },
+  "report": { "enabled": false, "command": "report", "targets": ["reports"], "replaySeconds": 30, "screenshot": true, "cooldownSeconds": 120, "flag": true }
+}

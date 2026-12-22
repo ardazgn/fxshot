@@ -1,0 +1,27 @@
+{
+  "name": "fxshot",
+  "version": "0.2.0",
+  "description": "Screenshots and short clips for FiveM. Drop-in replacement for screenshot-basic.",
+  "license": "MIT",
+  "author": "Arda Özgün",
+  "homepage": "https://ardaozgun.com/docs/fxshot/",
+  "repository": { "type": "git", "url": "git+https://github.com/ardazgn/fxshot.git" },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/client/tsconfig.json && tsc --noEmit -p src/server/tsconfig.json && tsc --noEmit -p src/ui/tsconfig.json",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@citizenfx/client": "^2.0.38784-1",
+    "@citizenfx/server": "^2.0.38789-1",
+    "@fontsource/roboto": "^5.3.1",
+    "@tabler/icons": "^3.61.0",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

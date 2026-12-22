@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "lib": ["ES2020", "DOM"], "types": ["@citizenfx/client"] },
+  "include": ["./**/*.ts", "../shared/**/*.ts", "../types/**/*.d.ts"],
+  "exclude": ["../shared/safepath.ts", "../shared/signing.ts", "../shared/sigv4.ts"]
+}

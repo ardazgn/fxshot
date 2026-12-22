@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "lib": ["ES2020", "DOM", "DOM.Iterable"], "types": [] },
+  "include": ["./**/*.ts", "../shared/**/*.ts"],
+  "exclude": ["../shared/safepath.ts", "../shared/signing.ts", "../shared/sigv4.ts"]
+}

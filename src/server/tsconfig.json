@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "types": ["node", "@citizenfx/server"] },
+  "include": ["./**/*.ts", "../shared/**/*.ts", "../types/**/*.d.ts"]
+}
