@@ -10,6 +10,7 @@ function rig(over: Partial<Config['live']> = {}, online: string[] = ['10', '11',
   const toPlayer: { player: string; payload: any }[] = [];
   const toWatcher: { w: string; frame: LiveFrame; bps: number | null }[] = [];
   const watch: unknown[][] = [];
+  const notified: string[] = [];
   const ended: { w: string; info: any }[] = [];
   const timers: { fn: () => void; ms: number; cleared: boolean }[] = [];
   let n = 0;
@@ -32,12 +33,13 @@ function rig(over: Partial<Config['live']> = {}, online: string[] = ['10', '11',
     toWatcher: (w, frame, bps) => toWatcher.push({ w, frame, bps }),
     toRtc: () => undefined,
     changed: () => undefined,
+    notify: (p) => notified.push(p),
     ended: (w, info) => ended.push({ w, info }),
     watchStarted: (i) => watch.push(['start', i.watcher, i.player]),
     watchStopped: (i) => watch.push(['stop', i.watcher, i.player, i.reason]),
     log: makeLog().log,
   });
-  return { hub, toPlayer, toWatcher, ended, timers, online, watch };
+  return { hub, toPlayer, toWatcher, ended, timers, online, watch, notified };
 }
 
 const frame = (sid: string, over: Partial<LiveFrame> = {}): LiveFrame => ({ sid, seq: 0, key: true, ts: 0, codec: 'vp8', width: 640, height: 360, data: 'AAAA', ...over });
@@ -54,6 +56,16 @@ describe('LiveHub', () => {
     r.hub.start('20', '11');
     r.hub.playerDropped('11');
     expect(r.watch).toEqual([['start', 20, 10], ['start', 21, 10], ['stop', 20, 10, 'stopped'], ['stop', 21, 10, 'watcher_dropped'], ['start', 20, 11], ['stop', 20, 11, 'player_dropped']]);
+  });
+
+  it('live.notifyPlayer tells the player once per session', () => {
+    const r = rig({ notifyPlayer: true });
+    r.hub.start('20', '10');
+    r.hub.start('21', '10');
+    expect(r.notified).toEqual(['10']);
+    const off = rig();
+    off.hub.start('20', '10');
+    expect(off.notified).toEqual([]);
   });
 
   it('kick ends one or all views of an admin and tells the page', () => {

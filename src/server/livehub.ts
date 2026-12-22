@@ -64,6 +64,8 @@ export interface LiveHubDeps {
   /** `fxshot:panel:ev` 'liveParams': another watcher of the same player changed the quality */
   changed: (watcher: string, info: { player: number; height: number; fps: number; bitrate: number }) => void;
   /** `fxshot:panel:ev` 'liveEnded' */
+  /** `live.notifyPlayer`: somebody started to watch this player (once per session, not per admin) */
+  notify?: (player: string) => void;
   ended: (watcher: string, info: { player: number; reason: LiveEndReason }) => void;
   /** local events for other resources; must not throw */
   watchStarted?: (info: WatchInfo) => void;
@@ -215,6 +217,7 @@ export class LiveHub {
         params: { fps: cfg.fps, height: cfg.height, bitrate: ceiling, keyframeSeconds: cfg.keyframeSeconds, ...this.playerRates(ceiling) },
       });
       this.recompute(s);
+      if (cfg.notifyPlayer) this.d.notify?.(player);
       this.d.log.info(`live: player ${player} is being watched (${this.byPlayer.size}/${cfg.maxSessions} sessions)`);
     } else {
       s.watchers.set(watcher, w);

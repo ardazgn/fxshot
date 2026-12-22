@@ -24,6 +24,7 @@ import { resolveStorageDir } from './paths';
 import { createRecorder } from './record';
 import { createReporter } from './report';
 import { RequestManager } from './requests';
+import { createSettings } from './settings';
 import { deliverTargets, makeRedactor } from './targets';
 import type { Logger, TargetDeps } from './targets';
 import { verifyCapture } from './verify';
@@ -44,10 +45,10 @@ function loadConfig() {
     early.push('config.json not found; using defaults');
   }
   const merged = mergeConfig(raw, (name, def) => GetConvar(name, def ?? ''));
-  return { config: merged.config, warnings: [...early, ...merged.warnings] };
+  return { raw, config: merged.config, warnings: [...early, ...merged.warnings] };
 }
 
-const { config, warnings } = loadConfig();
+const { raw, config, warnings } = loadConfig();
 const redact = makeRedactor(config);
 const log: Logger = {
   info: (m) => console.log(`[fxshot] ${redact(m)}`),
@@ -55,6 +56,29 @@ const log: Logger = {
   error: (m) => console.error(`[fxshot] ${redact(m)}`),
 };
 for (const w of new Set(warnings)) log.warn(w);
+
+// Values changed in the panel lie over config.json. Up to 0.2.0 only the storage warning could be changed, in its own key.
+const oldWarnLimit = GetResourceKvpString('warnTotalBytes');
+if (oldWarnLimit) {
+  if (!GetResourceKvpString('settings')) SetResourceKvp('settings', JSON.stringify({ 'retention.warnTotalBytes': Number(oldWarnLimit) }));
+  DeleteResourceKvp('warnTotalBytes');
+}
+const settings = createSettings({
+  config,
+  raw,
+  getConvar: (name, def) => GetConvar(name, def ?? ''),
+  kvp: {
+    get: () => GetResourceKvpString('settings'),
+    set: (v) => (v === null ? DeleteResourceKvp('settings') : SetResourceKvp('settings', v)),
+  },
+  onChange: (changes) => {
+    const touched = (section: string) => changes.some((c) => c.path.startsWith(`${section}.`));
+    if (touched('replay') || touched('watermark')) pushSettingsToAll();
+    if (touched('live') && !config.live.enabled) liveHub.stopAll('stopped');
+    if (config.report.enabled) registerReportCommand();
+  },
+});
+if (settings.info().changed.length > 0) log.info(`changed in the panel, instead of config.json: ${settings.info().changed.join(', ')}`);
 
 // FXServer's Node runtime only lets a resource write inside resource folders, so relative folders resolve
 // against fxshot's own folder (see paths.ts). `@other-res/dir` targets another resource.
@@ -166,6 +190,7 @@ const liveHub = new LiveHub({
   toRtc: (dest, sid, peer, role, msg) => emitNet('fxshot:rtc', dest, sid, peer, msg, role),
   changed: (w, info) => emitNet('fxshot:panel:ev', w, 'liveParams', info),
   ended: (w, info) => emitNet('fxshot:panel:ev', w, 'liveEnded', info),
+  notify: (p) => emitNet('chat:addMessage', p, { color: [90, 200, 120], args: ['fxshot', t(config.locale, 'live.notice')] }),
   watchStarted: (info) => emitLocal('fxshot:watchStarted', info),
   watchStopped: (info) => emitLocal('fxshot:watchStopped', info),
   log,
@@ -210,10 +235,7 @@ const panel = createPanel({
   },
   emitEv: (src, name, data) => emitNet('fxshot:panel:ev', src, name, data),
   emitOpen: (src, payload) => emitNet('fxshot:panel:open', src, payload),
-  warnLimit: {
-    get: () => GetResourceKvpString('warnTotalBytes'),
-    set: (v) => (v === null ? DeleteResourceKvp('warnTotalBytes') : SetResourceKvp('warnTotalBytes', v)),
-  },
+  settings,
   log,
 });
 onNet('fxshot:panel', (op: unknown, rid: unknown, args: unknown) => {
@@ -281,7 +303,10 @@ on('playerJoining', () => {
 });
 // A client that started after us can ask for its settings.
 onNet('fxshot:cfgRequest', () => pushSettings(String(source)));
-for (let i = 0, n = GetNumPlayerIndices(); i < n; i++) pushSettings(GetPlayerFromIndex(i));
+function pushSettingsToAll(): void {
+  for (let i = 0, n = GetNumPlayerIndices(); i < n; i++) pushSettings(GetPlayerFromIndex(i));
+}
+pushSettingsToAll();
 
 // 9.2: leftover temp files, catalog load/compaction, retention now and hourly.
 void (async () => {
@@ -371,6 +396,7 @@ if (config.compat.aliasScreenshotBasicExports && resourceName !== FOREIGN) {
 }
 
 // Commands.
+let reportCommand = false;
 function reply(src: number, msg: string): void {
   log.info(msg);
   if (src > 0) emitNet('chat:addMessage', src, { color: [90, 200, 120], args: ['fxshot', msg] });
@@ -464,11 +490,16 @@ if (config.commands.enabled) {
     true,
   );
 }
-if (config.report.enabled) {
+// Registered only once reports are on, so a server without them keeps its own /report. It cannot be taken back: turned
+// off later, the command answers that reports are off.
+function registerReportCommand(): void {
+  if (reportCommand) return;
+  reportCommand = true;
   // Everybody may report; the command itself rate limits per player.
   RegisterCommand(config.report.command, (src: number, args: string[]) => {
     if (src > 0) reporter.report(src, args.join(' '));
   }, false);
 }
+if (config.report.enabled) registerReportCommand();
 
 log.info(`ready (saveDir ${saveRoot}, ${Object.keys(config.targets).length} named target(s))`);

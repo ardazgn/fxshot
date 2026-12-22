@@ -129,3 +129,16 @@ oyunda `/fxtest` çalıştır. Sonuçlar sohbette ve sunucu konsolunda çıkar. 
 | X3 | `stopWatching(adminId)` | Kutu kapanır |
 | X4 | `startClip(oyuncuId, {}, cb)`, birkaç saniye sonra `stopClip(oyuncuId)` | Klip o ana kadar kaydedilir, `cb` sonucu alır |
 | X5 | `getCaptures({ limit = 5 }, cb)` | Son 5 kayıt gelir |
+
+## Ayarlar sekmesi
+
+Önce `add_ace group.admin fxshot.settings allow`, sonra `/fxpanel` ile paneli yeniden aç.
+
+| # | Yap | Beklenen |
+|---|---|---|
+| A1 | Ayarlar → Anlık tekrar kare hızını düşür → Kaydet | "Ayarlar kaydedildi"; sunucu konsolunda kimin neyi değiştirdiği yazar |
+| A2 | Anlık tekrarı kapat, kaydet, Oyuncular sekmesine bak | "Tekrar açık" işareti kalkar, Tekrar düğmesi çalışmaz; açınca geri gelir |
+| A3 | `ensure fxshot` | Panelden yapılan ayar durur, `config.json` değişmemiştir |
+| A4 | Ayarın yanındaki ok düğmesi | Dosyadaki değere döner |
+| A5 | Filigranı kapat, fotoğraf çek | Fotoğrafta filigran yok |
+| A6 | "Oyuncuya bildir"i aç, birini izle | O oyuncunun sohbetinde mesaj çıkar |

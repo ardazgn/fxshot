@@ -7,11 +7,11 @@ yükleme ucu.
 
 [English](README.md)
 
-> **Durum: 0.2.0 beta.** Bir test sunucusunda oyun içinde kullanıldı: ekran görüntüsü, 5 dakikaya kadar klip, Discord
+> **Durum: 0.3.0 beta.** Bir test sunucusunda oyun içinde kullanıldı: ekran görüntüsü, 5 dakikaya kadar klip, Discord
 > ve disk hedefleri, `/report`, yönetici paneli, canlı izleme, gömülü canlı izleme ve sunucu export'ları
 > (`startClip`, `watchPlayer`, `getCaptures` ve o grubun kalanı).
 >
-> **Oyunda henüz doğrulanmayanlar:** farklı internet bağlantılarındaki iki bilgisayar arasında canlı izleme,
+> **Oyunda henüz doğrulanmayanlar:** Ayarlar sekmesi (0.3.0 ile geldi), farklı internet bağlantılarındaki iki bilgisayar arasında canlı izleme,
 > toplu silme ve doluluk uyarısı, süresi dolan Discord bağlantılarını yenileme, S3/R2 hedefleri ve aynı anda çok
 > sayıda oyuncunun çekildiği ya da izlendiği sunucular. Oyun içi kontrollerin tamamı
 > [listede](docs/OYUN-ICI-TEST.md). Hata bildirimleri işe yarar.
@@ -75,6 +75,7 @@ add_ace group.admin fxshot.panel allow     # paneli aç, galeriye bak, doğrula
 add_ace group.admin fxshot.capture allow   # Oyuncular sekmesinden ekran görüntüsü / klip / tekrar
 add_ace group.admin fxshot.live allow      # canlı izleme
 add_ace group.admin fxshot.manage allow    # işaretle, sil, toplu temizle, hedefe gönder
+add_ace group.admin fxshot.settings allow  # sunucu ayarlarını panelden değiştir
 ```
 
 Sunucu her işlemin iznini kontrol eder. ESC önce izleyiciyi, sonra paneli kapatır. Panel kapanınca canlı izlemeler biter; oradan başlatılan kayıt sürer. `panel.accent` (`#rrggbb`) vurgu rengini belirler.
@@ -82,14 +83,16 @@ Sunucu her işlemin iznini kontrol eder. ESC önce izleyiciyi, sonra paneli kapa
 - **Oyuncular**: ara, ardından Ekran görüntüsü, Klip, Tekrar, İzle. İsteğe bağlı sebep kayda eklenir (kaynak `panel`).
 - **Galeri**: oyuncu, tür, kaynak ve işaretliye göre filtre; kaydırdıkça yeni sayfa yüklenir. İzleyicide medya, bilgiler, hedef bağlantıları, SHA-256 ve Doğrula, İşaretle, Sil, Hedefe gönder, Bağlantıyı kopyala (yalnızca https) bulunur.
 - Yalnızca Discord'a giden çekimler (örneğin raporlar) izleyicide doğrudan Discord'dan oynar. Discord bağlantıları yaklaşık bir günde geçersizleşir, fxshot aynı webhook ile yeniler. Mesaj ya da webhook silinirse izlenemez; Doğrula için dosyanın sunucuda olması gerekir. Sunucuda da kopya kalsın istersen hedeflere `"disk"` ekle.
-- **Temizle** (Galeri'de, `fxshot.manage` ister): oyuncu, tür, yaş ve miktara göre toplu silme (en eski 10/50/100 kayıt, en eskilerden 1/5/10 GB ya da uyanların hepsi). Onaydan önce ne silineceğini gösterir; sen istemedikçe yıldızlılar kalır. Discord gibi hedeflerdeki kopyalara dokunmaz. Kayıtlar `retention.warnTotalBytes` değerini (varsayılan `"10gb"`, 0 = kapalı) aşınca panel uyarı gösterir; sınır Galeri'deki dişli düğmesinden de değiştirilebilir ve panelde seçilen değer geçerli olur.
+- **Temizle** (Galeri'de, `fxshot.manage` ister): oyuncu, tür, yaş ve miktara göre toplu silme (en eski 10/50/100 kayıt, en eskilerden 1/5/10 GB ya da uyanların hepsi). Onaydan önce ne silineceğini gösterir; sen istemedikçe yıldızlılar kalır. Discord gibi hedeflerdeki kopyalara dokunmaz. Kayıtlar `retention.warnTotalBytes` değerini (varsayılan `"10gb"`, 0 = kapalı) aşınca panel uyarı gösterir; sınır panelden de değiştirilebilir ve panelde seçilen değer geçerli olur.
 - **Canlı**: en fazla `live.maxWatchPerAdmin` oyuncuyu ızgarada aynı anda izle; kalite seçici, uyarlanabilir bit hızı, WebRTC ya da aktarıcı (relay) ile aktarım ve kayıt vardır. Aşağıdaki "Canlı izleme" bölümüne bak.
+- **Ayarlar** (`fxshot.settings` ister): anlık tekrar, raporlar, klip ve fotoğraf varsayılanları, canlı izleme sınırları, depolama ve filigran. Kaydedince herkes için hemen uygulanır, yeniden başlatmak gerekmez. `config.json` hiç değiştirilmez: buradaki değerler ayrı saklanır ve yeniden başlatınca da dosyanın yerine geçer. Değiştirilen ayarın yanındaki ok düğmesi dosyadaki değere döner. Oyuncuların bilgisayarını yoran ya da otomatik silmeye kayıt sildirecek değişikliklerde önce sorar; kimin neyi değiştirdiği sunucu konsoluna yazılır. Webhook'lar, S3 anahtarları, hedefler, klasörler ve komut adları yalnızca `config.json` içindedir ve panele gönderilmez.
+- **Performans**: boştayken `resmon` yaklaşık 0,01-0,02 ms gösterir; bu, FiveM'in her JavaScript kaynağında her karede çalışan altyapısıdır. Anlık tekrar açıkken her oyuncunun bilgisayarı sürekli kayıt yapar ve bu yük `resmon`'da görünmez. FPS düşerse `replay.fps` ile `replay.height` değerlerini azalt ya da kapat.
 
 Medya, sunucudan `panel.mediaBytesPerSecond` hızıyla (varsayılan 4 MiB/sn) gecikmeli olaylarla gönderilir; video yaklaşık 1 MiB gelince oynamaya başlar. S3/R2 https bağlantısı varsa panel doğrudan onu kullanır.
 
 ## Canlı izleme
 
-**Oyuncuya haber verilmez** (`live.notifyPlayer` açılmadıysa). İzlenen her oyuncunun bilgisayarı kendi canlı tuvalini
+**Oyuncuya haber verilmez** (`live.notifyPlayer` açılmadıysa; açıksa izleme başlayınca sohbette yazar). İzlenen her oyuncunun bilgisayarı kendi canlı tuvalini
 `live.height`/`live.fps` ile (varsayılan 480p, 15 fps) çizer ve izleyen yöneticilere gönderir. `live.maxSessions`
 (sunucuda izlenen oyuncu sayısı), `live.maxMinutes` ve `live.maxWatchPerAdmin` (yönetici başına kutu, 1-9) bunu
 sınırlar; oyuncu ya da son izleyici ayrılınca oturum biter.

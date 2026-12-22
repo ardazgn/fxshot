@@ -5,7 +5,7 @@ import type { Signal } from '../../shared/signaling';
 import type { ConfirmOpts, Toaster } from './dom';
 import type { Rpc } from './rpc';
 
-export type TabId = 'players' | 'gallery' | 'live';
+export type TabId = 'players' | 'gallery' | 'live' | 'settings';
 
 export interface PanelCtx {
   rpc: Rpc;

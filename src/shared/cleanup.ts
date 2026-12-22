@@ -48,14 +48,14 @@ export interface StorageInfo {
 const DAY_MS = 86_400_000;
 const sizeOf = (e: CatalogEntry) => (e.file ? e.bytes : 0);
 
-export function storageOf(entries: Iterable<CatalogEntry>, r: { warnTotalBytes: number; maxTotalBytes: number; days: number }, warnBytes: number | null = null): StorageInfo {
+export function storageOf(entries: Iterable<CatalogEntry>, r: { warnTotalBytes: number; maxTotalBytes: number; days: number }, defaultWarnBytes = r.warnTotalBytes): StorageInfo {
   let count = 0;
   let bytes = 0;
   for (const e of entries) {
     count++;
     bytes += sizeOf(e);
   }
-  return { count, bytes, warnBytes: warnBytes ?? r.warnTotalBytes, defaultWarnBytes: r.warnTotalBytes, maxBytes: r.maxTotalBytes, days: r.days };
+  return { count, bytes, warnBytes: r.warnTotalBytes, defaultWarnBytes, maxBytes: r.maxTotalBytes, days: r.days };
 }
 
 function isPlayer(e: CatalogEntry, p: string): boolean {
@@ -144,13 +144,6 @@ export function parseWarnLimitArgs(args: unknown): number | null | undefined {
   const gb = typeof args === 'object' && args !== null ? (args as Record<string, unknown>).gb : undefined;
   if (gb === null) return null;
   return typeof gb === 'number' && Number.isInteger(gb) && gb >= 0 && gb <= WARN_MAX_GB ? gb * 1024 ** 3 : undefined;
-}
-
-/** The stored limit (bytes as text), null when there is none or it is unreadable. */
-export function parseStoredWarnLimit(v: string | null | undefined): number | null {
-  if (typeof v !== 'string' || !/^\d{1,16}$/.test(v)) return null;
-  const n = Number(v);
-  return n <= WARN_MAX_GB * 1024 ** 3 ? n : null;
 }
 
 /** Value of the dialog's amount list (`n50`, `g5`, `all`) -> filter fields. */

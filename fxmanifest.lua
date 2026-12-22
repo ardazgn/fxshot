@@ -3,7 +3,7 @@ game 'gta5'
 name 'fxshot'
 author 'Arda Özgün'
 description 'Screenshots and short clips for FiveM. Drop-in replacement for screenshot-basic.'
-version '0.2.0'
+version '0.3.0'
 license 'MIT'
 repository 'https://github.com/ardazgn/fxshot'
 

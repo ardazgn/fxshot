@@ -8,15 +8,16 @@ import { clampLiveParams } from './liveparams';
 import type { LiveCaps, LiveParamsPatch } from './liveparams';
 import type { CaptureKind } from './protocol';
 
-export const PANEL_OPS = ['players', 'list', 'capture', 'media', 'mediaCancel', 'flag', 'unflag', 'delete', 'verify', 'liveStart', 'liveStop', 'sendTo', 'liveParams', 'liveRate', 'liveRecord', 'captureStop', 'storage', 'cleanup', 'warnLimit'] as const;
+export const PANEL_OPS = ['players', 'list', 'capture', 'media', 'mediaCancel', 'flag', 'unflag', 'delete', 'verify', 'liveStart', 'liveStop', 'sendTo', 'liveParams', 'liveRate', 'liveRecord', 'captureStop', 'storage', 'cleanup', 'warnLimit', 'settings', 'settingsSave'] as const;
 export type PanelOp = (typeof PANEL_OPS)[number];
 
-export type PanelPerm = 'panel' | 'capture' | 'live' | 'manage';
+export type PanelPerm = 'panel' | 'capture' | 'live' | 'manage' | 'settings';
 export const PERM_ACE: Record<PanelPerm, string> = {
   panel: 'fxshot.panel',
   capture: 'fxshot.capture',
   live: 'fxshot.live',
   manage: 'fxshot.manage',
+  settings: 'fxshot.settings',
 };
 export const OP_PERM: Record<PanelOp, PanelPerm> = {
   players: 'panel',
@@ -39,6 +40,8 @@ export const OP_PERM: Record<PanelOp, PanelPerm> = {
   storage: 'manage',
   cleanup: 'manage',
   warnLimit: 'manage',
+  settings: 'settings',
+  settingsSave: 'settings',
 };
 
 export type PanelError = ErrorCode | 'not_found' | 'no_file' | 'live_off' | 'watch_limit';

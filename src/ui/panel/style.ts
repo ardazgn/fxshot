@@ -210,6 +210,30 @@ font:400 13px/1.4 FxpRoboto,Roboto,"Segoe UI",system-ui,-apple-system,sans-serif
 #fxp .tskel{aspect-ratio:16/9}
 #fxp .hint{color:var(--dim);font-size:12px;margin:0}
 
+#fxp .switch{position:relative;flex:none;width:38px;height:22px;padding:0;border:0;border-radius:11px;background:var(--border);cursor:pointer;transition:background .12s}
+#fxp .switch i{position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .12s}
+#fxp .switch[aria-checked=true]{background:var(--accent)}
+#fxp .switch[aria-checked=true] i{transform:translateX(16px)}
+
+/* ---- settings ---- */
+#fxp .win.still,#fxp .win.still .page.on{animation:none}
+#fxp .sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:14px;align-items:start}
+#fxp .sgroup{border:1px solid var(--border);border-radius:6px;background:var(--bg-2)}
+#fxp .sgroup header{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;border-bottom:1px solid var(--border);color:var(--dim)}
+#fxp .sgroup header b{font-size:14px;font-weight:600;color:var(--text-strong)}
+#fxp .srow{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:50px;padding:7px 14px;flex-wrap:wrap}
+#fxp .srow+.srow{border-top:1px solid var(--surface)}
+#fxp .srow.edited::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)}
+#fxp .stx{flex:1;min-width:150px;color:var(--text)}
+#fxp .stx>span{display:flex;align-items:center;gap:6px}
+#fxp .stx small{display:block;margin-top:1px;font-size:11.5px;line-height:1.35;color:var(--dim)}
+#fxp .sback{display:inline-grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:4px;background:var(--accent-soft);color:var(--accent);cursor:pointer}
+#fxp .sback:hover{filter:brightness(1.3)}
+#fxp .srow .field.wide{flex:1 1 100%}
+#fxp .srow .stepper input{width:52px}
+#fxp .sgroup.off .srow:not(:nth-child(2)){opacity:.5}
+#fxp .snote{display:flex;align-items:center;gap:8px;margin:14px 2px 0;color:var(--dim);font-size:12px}
+
 /* ---- gallery ---- */
 #fxp .toolbar{display:flex;align-items:center;gap:8px;flex:none;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--bg)}
 #fxp .toolbar .field{flex:1;max-width:320px;min-width:140px}

@@ -1,11 +1,14 @@
 {
   "name": "fxshot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Screenshots and short clips for FiveM. Drop-in replacement for screenshot-basic.",
   "license": "MIT",
   "author": "Arda Özgün",
   "homepage": "https://ardaozgun.com/docs/fxshot/",
-  "repository": { "type": "git", "url": "git+https://github.com/ardazgn/fxshot.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ardazgn/fxshot.git"
+  },
   "private": true,
   "type": "module",
   "scripts": {

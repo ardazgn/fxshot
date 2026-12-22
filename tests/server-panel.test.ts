@@ -4,6 +4,8 @@ import * as nodePath from 'node:path';
 import { CatalogStore } from '../src/server/catalogstore';
 import { PANEL_SMALL_RESPONSE, createPanel, toPanelEntry } from '../src/server/panel';
 import type { PanelDeps } from '../src/server/panel';
+import { createSettings } from '../src/server/settings';
+import type { SettingChange } from '../src/server/settings';
 import type { RequestCallback, RequestParams } from '../src/server/requests';
 import type { Capture, TargetResult } from '../src/server/targets';
 import type { CatalogEntry } from '../src/shared/catalog';
@@ -33,10 +35,13 @@ async function rig(opts: { aces?: string[]; cfg?: Record<string, unknown>; entri
   const stops: [string, string][] = [];
   const current: { id: string; kind: 'image' | 'video' | 'replay'; source: string } | undefined = opts.current === undefined ? { id: 'req1', kind: 'video', source: 'panel' } : opts.current ?? undefined;
   const config = testConfig({ panel: { pageSize: 2 }, replay: { enabled: true }, ...(opts.cfg ?? {}) });
-  let warnLimit: string | null = null;
+  let kvp: string | null = null;
+  const changes: SettingChange[] = [];
+  const settings = createSettings({ config, raw: { panel: { pageSize: 2 }, replay: { enabled: true }, ...(opts.cfg ?? {}) }, getConvar: () => 'SECRET', kvp: { get: () => kvp, set: (v) => (kvp = v) }, onChange: (c) => void changes.push(...c) });
+  const logged = makeLog();
   const deps: PanelDeps = {
     config,
-    warnLimit: { get: () => warnLimit, set: (v) => (warnLimit = v) },
+    settings,
     catalog,
     allowed: (src, ace) => aces.has(ace) && src !== '99',
     playerName: (s) => (s === '1' ? 'Admin' : undefined),
@@ -86,10 +91,10 @@ async function rig(opts: { aces?: string[]; cfg?: Record<string, unknown>; entri
     emitRes: (src, rid, result, latent) => res.push({ src, rid, result, latent }),
     emitEv: (src, name, data) => evs.push({ src, name, data }),
     emitOpen: (src, payload) => opens.push({ src, payload }),
-    log: makeLog().log,
+    log: logged.log,
   };
   const panel = createPanel(deps);
-  return { panel, catalog, root, aces, res, evs, opens, requests, delivered, mediaStarts, mediaCancels, liveCalls, stops, config };
+  return { panel, catalog, root, aces, res, evs, opens, requests, delivered, mediaStarts, mediaCancels, liveCalls, stops, config, changes, lines: logged.lines, kvp: () => kvp };
 }
 
 describe('panel op contract', () => {
@@ -178,7 +183,7 @@ describe('panel handle: gating and rid', () => {
     const r = await rig({ aces: ['fxshot.panel', 'fxshot.live'], cfg: { locale: 'tr' } });
     expect(r.panel.open('1')).toBe(true);
     const p = r.opens[0]!.payload;
-    expect(p.perms).toEqual({ panel: true, capture: false, live: true, manage: false });
+    expect(p.perms).toEqual({ panel: true, capture: false, live: true, manage: false, settings: false });
     expect(p.locale).toBe('tr');
     expect(p.pageSize).toBe(2);
     expect(p.targets).toEqual(['reports', 'archive', 'tiny']);
@@ -346,6 +351,36 @@ describe('panel ops', () => {
     expect((await call('warnLimit', { gb: null })).data.warnBytes).toBe(10 * 1024 ** 3);
     r.aces.delete('fxshot.manage');
     expect(await call('warnLimit', { gb: 1 })).toEqual({ ok: false, error: 'forbidden' });
+  });
+
+  it('settings: read, save, audit line; needs its own permission', async () => {
+    const r = await rig({ aces: ['fxshot.panel', 'fxshot.manage'] });
+    const call = async (op: string, args: unknown = {}) => {
+      await r.panel.handle('1', op, 'w', args);
+      return r.res[r.res.length - 1]!.result as any;
+    };
+    expect(await call('settings')).toEqual({ ok: false, error: 'forbidden' });
+    expect(await call('settingsSave', { set: { 'replay.fps': 10 } })).toEqual({ ok: false, error: 'forbidden' });
+    r.aces.add('fxshot.settings');
+    const before = (await call('settings')).data;
+    expect(before).toMatchObject({ changed: [], caps: { maxFps: 60, maxVideoHeight: 1080 } });
+    expect(JSON.stringify(before)).not.toMatch(/webhook|SECRET|https/i);
+
+    const saved = (await call('settingsSave', { set: { 'replay.enabled': false, 'maxClipSeconds': 60 } })).data;
+    expect(saved).toMatchObject({ changed: ['replay.enabled', 'maxClipSeconds'], file: { 'replay.enabled': true, maxClipSeconds: 30 }, info: { features: { replay: false }, limits: { maxClipSeconds: 60 }, perms: { settings: true } } });
+    expect(r.config.replay.enabled).toBe(false);
+    expect(r.lines[r.lines.length - 1]).toBe('I panel: Admin (1) changed replay.enabled true -> false, maxClipSeconds 30 -> 60');
+    for (const set of [{}, null, { 'targets.reports.webhook': 'x' }, { 'saveDir': 'x' }, { 'replay.fps': 10, 'panel.command': 'x' }, { __proto__x: 1 }]) expect(await call('settingsSave', { set })).toEqual({ ok: false, error: 'bad_request' });
+    expect(r.config.replay.fps).toBe(20);
+  });
+
+  it('settings: a dry run counts what the automatic deletion would take and changes nothing', async () => {
+    const at = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
+    const r = await rig({ aces: ['fxshot.panel', 'fxshot.settings'], entries: [entry('older', at(40), { file: 'o' }), entry('old', at(10), { file: 'a' }), entry('star', at(10), { file: 's', flagged: true }), entry('new', at(1), { file: 'b' })] });
+    await r.panel.handle('1', 'settingsSave', 'd', { set: { 'retention.days': 7 }, dryRun: true });
+    expect(r.res[0]!.result).toEqual({ ok: true, data: { count: 1, bytes: 10 } }); // "older" goes anyway
+    expect(r.config.retention.days).toBe(30);
+    expect(r.kvp()).toBeNull();
   });
 
   it('storage and cleanup: preview, then exactly that, files included', async () => {

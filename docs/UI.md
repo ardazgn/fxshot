@@ -96,11 +96,17 @@ avatar, name, id, ping, close button. Sections:
 - "Son çekimler": the player's last 6 gallery items as small thumbs (list op with player filter), click -> viewer.
 Quick actions on the card use the drawer's last chosen settings (remember per session).
 
+### Settings
+`src/ui/panel/settings.ts`, needs `fxshot.settings`. The list of settings, their type and range is `src/shared/settings.ts`;
+the server keeps the overrides in the resource KVP `settings` (`src/server/settings.ts`) and merges them over config.json into
+the one live `Config` object. A value equal to the file's is no override. Text starting with `convar:` is refused, so
+the panel cannot read a secret.
+
 ### Gallery
 Admins with `manage` see "N kayıt, X GB" as the subtitle, a "Temizle" button (src/ui/panel/cleanup.ts), and above
 `retention.warnTotalBytes` a yellow bar plus a mark in the sidebar. Bulk delete is two steps: the server's preview, then the
 same filter with the preview's `until` / `through`, so nothing the admin did not see is deleted (src/shared/cleanup.ts). The gear button sets the warning limit for all admins; it is
-stored in the resource KVP `warnTotalBytes` and wins over config.json until "Varsayılana dön".
+the setting `retention.warnTotalBytes` (see Settings).
 Header: "Galeri" + "Tüm çekimler, en yeni önce". Toolbar under the header (sticky): search (player name/id or
 reason), kind segmented (Tümü / Fotoğraf / Klip / Tekrar), source select, "Yıldızlı" toggle button (star icon),
 refresh. Grid: `repeat(auto-fill, minmax(220px, 1fr))`, gap 10, **grouped by day** with sticky small headers

@@ -12,6 +12,7 @@ const EN = {
   'verify.notfound': 'No capture found for "{q}".',
   'verify.usage': 'usage: /{cmd} <capture id or file name>',
   'replay.off': 'the replay buffer is not enabled (config.json: replay.enabled)',
+  'live.notice': 'An admin is watching your game view.',
   'panel.denied': 'You do not have permission to open the panel (ACE fxshot.panel).',
 } as const;
 
@@ -26,6 +27,7 @@ const TR: Record<keyof typeof EN, string> = {
   'verify.notfound': '"{q}" için kayıt bulunamadı.',
   'verify.usage': 'kullanım: /{cmd} <kayıt id veya dosya adı>',
   'replay.off': 'tekrar tamponu kapalı (config.json: replay.enabled)',
+  'live.notice': 'Bir admin oyun görüntünü izliyor.',
   'panel.denied': 'Paneli açma iznin yok (ACE fxshot.panel).',
 };
 

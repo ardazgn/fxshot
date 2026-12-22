@@ -6,11 +6,11 @@ switch, Discord/HTTP delivery from the server, and a locked-down upload endpoint
 
 **[Documentation](https://ardaozgun.com/docs/fxshot/)** · **[Download](https://github.com/ardazgn/fxshot/releases/latest)** · [Türkçe](README.tr.md)
 
-> **Status: 0.2.0 beta.** Used in game on one test server: screenshots, clips up to 5 minutes, Discord and disk
+> **Status: 0.3.0 beta.** Used in game on one test server: screenshots, clips up to 5 minutes, Discord and disk
 > targets, `/report`, the admin panel, live view, the embedded live view and the server exports (`startClip`,
 > `watchPlayer`, `getCaptures` and the rest of that group).
 >
-> **Not confirmed in game yet:** live view between two PCs on different internet connections, bulk
+> **Not confirmed in game yet:** the Settings tab (new in 0.3.0), live view between two PCs on different internet connections, bulk
 > delete and the storage warning, renewing expired Discord links, S3/R2 targets, and servers with many players
 > capturing or watching at once. The [checklist](docs/OYUN-ICI-TEST.md) (Turkish) lists every in-game check. Bug
 > reports are welcome.
@@ -222,7 +222,7 @@ add_ace group.admin command.fxverify allow
 | `targets` | `reports` (discord), `archive` (http) | Named destinations. Any string can be `convar:<name>` |
 | `commands` | enabled | Command names (`screenshot`, `clip`, `replay`, `verify`) and default target |
 | `locale` | `en` | `en` or `tr`: command replies (and later the panel) |
-| `retention` | 30 days, `20gb`, keep flagged, warn at `10gb` | Old captures are deleted at startup and every hour. `days` 0 = keep forever, `maxTotalBytes` accepts `"20gb"`/`"500mb"`/bytes, 0 = unlimited. Oldest first; flagged captures are skipped while `keepFlagged`. The panel shows a warning above `warnTotalBytes` (0 = never); keep it below `maxTotalBytes`. A limit set in the panel (gear button in the Gallery) wins over this one |
+| `retention` | 30 days, `20gb`, keep flagged, warn at `10gb` | Old captures are deleted at startup and every hour. `days` 0 = keep forever, `maxTotalBytes` accepts `"20gb"`/`"500mb"`/bytes, 0 = unlimited. Oldest first; flagged captures are skipped while `keepFlagged`. The panel shows a warning above `warnTotalBytes` (0 = never); keep it below `maxTotalBytes`. A limit set in the panel wins over this one |
 | `signing` | `{ "enabled": true }` | HMAC signature in the catalog, see below |
 | `thumbnails` | `true` | JPEG thumbnail (320x180) next to each saved file (`<file>.thumb.jpg`, or `captures/.thumbs/<id>.jpg` when nothing was saved) |
 | `watermark` | off; `{server} \| {date} \| #{id} {name}`, `bottom-right`, opacity 0.7, size 0.022 | Text drawn into every image, clip and replay. `{server}` = `sv_projectName`/`sv_hostname` (colour codes removed), `{id}` `{name}` = the captured player, `{date}` `{time}` = the player's local time, filled in by the NUI. Per request `watermark = false | true | "template"` overrides `enabled` |
@@ -339,6 +339,7 @@ add_ace group.admin fxshot.panel allow     # open the panel, browse the gallery,
 add_ace group.admin fxshot.capture allow   # screenshot / clip / replay from the Players tab
 add_ace group.admin fxshot.live allow      # live view
 add_ace group.admin fxshot.manage allow    # flag, unflag, delete, clean up, send to a target
+add_ace group.admin fxshot.settings allow  # change server settings in the panel
 ```
 
 The server checks the ACE of every action; the panel only hides what you may not do. ESC closes the viewer first, then the panel. Closing the panel ends its live views; a recording started there goes on. `panel.accent` (`#rrggbb`) sets the highlight colour.
@@ -348,12 +349,13 @@ The server checks the ACE of every action; the panel only hides what you may not
 - Captures that went only to Discord (reports, for example) play in the viewer straight from Discord. Discord's links expire after about a day; fxshot renews them through the same webhook. It stops working when the message or the webhook is deleted, and Verify needs the file on the server: add `"disk"` to the targets to keep a copy.
 - **Clean up** (Gallery, needs `fxshot.manage`): delete many captures at once by player, kind, age and amount (the oldest 10/50/100, the oldest until 1/5/10 GB are freed, or everything that matches). It shows what would go before you confirm; starred captures stay unless you say otherwise. Copies on Discord or other targets are not touched.
 - **Live**: watch up to `live.maxWatchPerAdmin` players at once in a grid, with quality selector, adaptive bitrate, WebRTC or relay transport, and recording. See [Live view](#live-view).
+- **Settings** (needs `fxshot.settings`): instant replay, reports, clip and screenshot defaults, live view limits, storage and watermark. Saving applies at once, for everybody, without a restart. `config.json` is never written: what is set here is stored separately and counts instead of the file, also after a restart. The arrow button next to a changed setting goes back to the file's value. The panel asks first when a change makes the players' PCs work more or lets the automatic deletion remove captures, and the server console logs who changed what. Webhooks, S3 keys, targets, folders and command names are only in `config.json` and never reach the panel.
 
 Media streaming: files are sent from the server over latent events at `panel.mediaBytesPerSecond` (default 4 MiB/s), 256 KiB pieces, one transfer per admin. Videos start playing after about 1 MiB; a 400 MB clip takes about 100 s to arrive fully. If an entry was uploaded to an S3/R2 target with an https link, the panel loads that link directly instead.
 
 ## Live view
 
-**The player is not told** (unless `live.notifyPlayer` is set). Every watched player's PC draws its own live canvas at
+**The player is not told** (unless `live.notifyPlayer` is set: then a chat message says so when somebody starts to watch). Every watched player's PC draws its own live canvas at
 `live.height`/`live.fps` (default 480p, 15 fps) and sends it to the watching admins. `live.maxSessions` (watched
 players on the server), `live.maxMinutes` and `live.maxWatchPerAdmin` (tiles per admin, 1-9) limit it; a session ends
 when the player or the last watcher leaves.
@@ -453,8 +455,12 @@ addEventListener('message', (e) => {
 
 ## Performance
 
-- Idle cost is zero: no render loop runs until the first capture. (After the first capture FiveM keeps copying the
-  frame for the game-view texture every frame; that copy is FiveM's own and is cheap.)
+- Idle, `resmon` shows about 0.01-0.02 ms. That is FiveM's JavaScript runtime, which runs once per frame in every
+  JavaScript resource; fxshot itself draws nothing until the first capture. (After the first capture FiveM keeps
+  copying the frame for the game-view texture every frame; that copy is FiveM's own and is cheap.)
+- Instant replay is not idle: while `replay.enabled` is on, every player's PC records all the time. That work happens in
+  the browser process, so `resmon` does not show it. If players lose FPS, lower `replay.fps` and `replay.height`
+  or turn it off.
 - Screenshots are encoded asynchronously in the browser process; the game frame is not blocked.
 - Clips are encoded in software on the player's PC (FiveM disables hardware video encoding). 1080p30 is the default
   (about 10-12 Mbit/s, ~12-15 MB per 10 s); it recorded without dropped frames on an RTX 4060 laptop. On weak CPUs

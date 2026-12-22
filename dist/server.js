@@ -62,10 +62,10 @@ var TURN_RE = /^turns?:/i;
 function isRec(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
-function parseIceServers(raw, warn, path = "live.iceServers") {
-  if (!Array.isArray(raw)) return null;
+function parseIceServers(raw2, warn, path = "live.iceServers") {
+  if (!Array.isArray(raw2)) return null;
   const out = [];
-  raw.forEach((item, i) => {
+  raw2.forEach((item, i) => {
     const at = `${path}[${i}]`;
     if (out.length >= MAX_ICE_SERVERS) {
       if (i === MAX_ICE_SERVERS) warn(`${path}: only the first ${MAX_ICE_SERVERS} servers are used`);
@@ -373,14 +373,14 @@ function resolveConvars(v, getConvar) {
   }
   return v;
 }
-function mergeConfig(raw, getConvar) {
+function mergeConfig(raw2, getConvar) {
   const warnings2 = [];
   const warn = (m) => warnings2.push(m);
   const gc = (name) => getConvar(name, "");
   let src = {};
-  if (raw === void 0 || raw === null) {
-  } else if (isRec2(raw)) {
-    src = resolveConvars(raw, gc);
+  if (raw2 === void 0 || raw2 === null) {
+  } else if (isRec2(raw2)) {
+    src = resolveConvars(raw2, gc);
   } else {
     warn("config is not an object; using defaults");
   }
@@ -789,6 +789,7 @@ var EN = {
   "verify.notfound": 'No capture found for "{q}".',
   "verify.usage": "usage: /{cmd} <capture id or file name>",
   "replay.off": "the replay buffer is not enabled (config.json: replay.enabled)",
+  "live.notice": "An admin is watching your game view.",
   "panel.denied": "You do not have permission to open the panel (ACE fxshot.panel)."
 };
 var TR = {
@@ -802,6 +803,7 @@ var TR = {
   "verify.notfound": '"{q}" i\xE7in kay\u0131t bulunamad\u0131.',
   "verify.usage": "kullan\u0131m: /{cmd} <kay\u0131t id veya dosya ad\u0131>",
   "replay.off": "tekrar tamponu kapal\u0131 (config.json: replay.enabled)",
+  "live.notice": "Bir admin oyun g\xF6r\xFCnt\xFCn\xFC izliyor.",
   "panel.denied": "Paneli a\xE7ma iznin yok (ACE fxshot.panel)."
 };
 function t(locale, key, vars = {}) {
@@ -1626,9 +1628,9 @@ var RequestManager = class {
   }
   /** Resolves a user supplied target spec; undefined result means invalid. */
   resolveTargets(spec, fallback = ["disk"]) {
-    const raw = spec === void 0 || spec === null ? fallback : Array.isArray(spec) ? spec : [spec];
+    const raw2 = spec === void 0 || spec === null ? fallback : Array.isArray(spec) ? spec : [spec];
     const out = [];
-    for (const t2 of raw) {
+    for (const t2 of raw2) {
       if (typeof t2 !== "string") return void 0;
       const name = t2.trim();
       if (name !== "callback" && name !== "disk" && !Object.prototype.hasOwnProperty.call(this.deps.config.targets, name)) return void 0;
@@ -1654,32 +1656,32 @@ var RequestManager = class {
     const limit = p.kind === "image" ? config2.rateLimit.imagesPerMinute : config2.rateLimit.clipsPerMinute;
     if (!this.limiter.hit(`${player}:${p.kind}`, limit)) return fail2("rate_limited");
     const given = typeof p.options === "object" && p.options !== null ? p.options : {};
-    const raw = {
+    const raw2 = {
       ...given,
       watermark: resolveWatermark(config2, given.watermark, { server: ((_b = (_a = this.deps).serverName) == null ? void 0 : _b.call(_a)) ?? "", playerId: player, playerName: name.slice(0, MAX_PLAYER_NAME) })
     };
     let opts;
     let ttlMs = config2.requestTimeoutSeconds * 1e3;
-    if (typeof raw.timeout === "number" && Number.isFinite(raw.timeout)) ttlMs = Math.min(300, Math.max(5, raw.timeout)) * 1e3;
+    if (typeof raw2.timeout === "number" && Number.isFinite(raw2.timeout)) ttlMs = Math.min(300, Math.max(5, raw2.timeout)) * 1e3;
     let maxBytes;
     let hud = true;
     if (p.kind === "video") {
-      const v = normalizeVideoOptions(raw, limitsFromConfig(config2));
+      const v = normalizeVideoOptions(raw2, limitsFromConfig(config2));
       if (v.maxBytes === void 0) v.maxBytes = autoClipBudget(config2, targets);
       opts = v;
       hud = v.hud;
       ttlMs += v.duration * 1e3 + VIDEO_UPLOAD_GRACE_MS;
       maxBytes = config2.maxVideoBytes;
     } else if (p.kind === "replay") {
-      const r = normalizeReplayOptions(raw, config2.replay.seconds, config2.replay.maxAfterSeconds);
-      const mb = typeof raw.maxBytes === "number" && Number.isFinite(raw.maxBytes) && raw.maxBytes > 0 ? Math.floor(raw.maxBytes) : autoClipBudget(config2, targets);
+      const r = normalizeReplayOptions(raw2, config2.replay.seconds, config2.replay.maxAfterSeconds);
+      const mb = typeof raw2.maxBytes === "number" && Number.isFinite(raw2.maxBytes) && raw2.maxBytes > 0 ? Math.floor(raw2.maxBytes) : autoClipBudget(config2, targets);
       r.maxBytes = Math.max(1, Math.min(mb, config2.maxVideoBytes));
       opts = r;
       hud = config2.replay.hud;
       ttlMs += r.after * 1e3 + VIDEO_UPLOAD_GRACE_MS;
       maxBytes = config2.maxVideoBytes;
     } else {
-      const img = normalizeImageOptions(raw);
+      const img = normalizeImageOptions(raw2);
       delete img.headers;
       opts = img;
       hud = img.hud;
@@ -2151,8 +2153,8 @@ function isLine(v) {
 function parseCatalog(text) {
   const lines = [];
   let skipped = 0;
-  for (const raw of text.split("\n")) {
-    const t2 = raw.trim();
+  for (const raw2 of text.split("\n")) {
+    const t2 = raw2.trim();
     if (t2 === "") continue;
     try {
       const v = JSON.parse(t2);
@@ -2229,15 +2231,15 @@ function queryCatalog(entries, q) {
 
 // src/shared/liveparams.ts
 var MIN_LIVE_HEIGHT = 144;
-function clampLiveParams(raw, caps) {
+function clampLiveParams(raw2, caps) {
   const out = {};
-  if (raw.height !== void 0 && raw.height !== null) {
-    if (typeof raw.height !== "number" || !Number.isFinite(raw.height)) return null;
-    out.height = Math.min(caps.maxHeight, Math.max(MIN_LIVE_HEIGHT, Math.round(raw.height)));
+  if (raw2.height !== void 0 && raw2.height !== null) {
+    if (typeof raw2.height !== "number" || !Number.isFinite(raw2.height)) return null;
+    out.height = Math.min(caps.maxHeight, Math.max(MIN_LIVE_HEIGHT, Math.round(raw2.height)));
   }
-  if (raw.fps !== void 0 && raw.fps !== null) {
-    if (typeof raw.fps !== "number" || !Number.isFinite(raw.fps)) return null;
-    out.fps = Math.min(caps.maxFps, Math.max(1, Math.round(raw.fps)));
+  if (raw2.fps !== void 0 && raw2.fps !== null) {
+    if (typeof raw2.fps !== "number" || !Number.isFinite(raw2.fps)) return null;
+    out.fps = Math.min(caps.maxFps, Math.max(1, Math.round(raw2.fps)));
   }
   return out.height === void 0 && out.fps === void 0 ? null : out;
 }
@@ -2268,12 +2270,13 @@ function latentRateFor(ceiling, base, configured) {
 }
 
 // src/shared/panelops.ts
-var PANEL_OPS = ["players", "list", "capture", "media", "mediaCancel", "flag", "unflag", "delete", "verify", "liveStart", "liveStop", "sendTo", "liveParams", "liveRate", "liveRecord", "captureStop", "storage", "cleanup", "warnLimit"];
+var PANEL_OPS = ["players", "list", "capture", "media", "mediaCancel", "flag", "unflag", "delete", "verify", "liveStart", "liveStop", "sendTo", "liveParams", "liveRate", "liveRecord", "captureStop", "storage", "cleanup", "warnLimit", "settings", "settingsSave"];
 var PERM_ACE = {
   panel: "fxshot.panel",
   capture: "fxshot.capture",
   live: "fxshot.live",
-  manage: "fxshot.manage"
+  manage: "fxshot.manage",
+  settings: "fxshot.settings"
 };
 var OP_PERM = {
   players: "panel",
@@ -2295,7 +2298,9 @@ var OP_PERM = {
   sendTo: "manage",
   storage: "manage",
   cleanup: "manage",
-  warnLimit: "manage"
+  warnLimit: "manage",
+  settings: "settings",
+  settingsSave: "settings"
 };
 function isPanelOp(v) {
   return typeof v === "string" && PANEL_OPS.includes(v);
@@ -2702,8 +2707,8 @@ function parseCommandArgs(kind, args, defaultTarget) {
   const out = { player, target: defaultTarget };
   if (kind === "replay") return parseReplay(out, rest);
   let targetSet = false;
-  for (const raw of rest) {
-    const a = raw.trim();
+  for (const raw2 of rest) {
+    const a = raw2.trim();
     if (a === "") continue;
     const lower = a.toLowerCase();
     if (PRESETS.has(lower)) {
@@ -2731,8 +2736,8 @@ function parseCommandArgs(kind, args, defaultTarget) {
 }
 function parseReplay(out, rest) {
   const targets = [];
-  for (const raw of rest) {
-    const a = raw.trim();
+  for (const raw2 of rest) {
+    const a = raw2.trim();
     if (a === "") continue;
     if (/^\d+(\.\d+)?$/.test(a)) {
       if (out.before === void 0) out.before = Number(a);
@@ -2769,21 +2774,21 @@ var CANDIDATE_MAX = 2e3;
 function isRec3(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
-function parseCandidate(raw) {
-  if (!isRec3(raw) || typeof raw.candidate !== "string" || raw.candidate.length > CANDIDATE_MAX) return null;
-  const out = { candidate: raw.candidate };
-  if (raw.sdpMid !== void 0 && raw.sdpMid !== null) {
-    if (typeof raw.sdpMid !== "string" || raw.sdpMid.length > 64) return null;
-    out.sdpMid = raw.sdpMid;
+function parseCandidate(raw2) {
+  if (!isRec3(raw2) || typeof raw2.candidate !== "string" || raw2.candidate.length > CANDIDATE_MAX) return null;
+  const out = { candidate: raw2.candidate };
+  if (raw2.sdpMid !== void 0 && raw2.sdpMid !== null) {
+    if (typeof raw2.sdpMid !== "string" || raw2.sdpMid.length > 64) return null;
+    out.sdpMid = raw2.sdpMid;
   }
-  if (raw.sdpMLineIndex !== void 0 && raw.sdpMLineIndex !== null) {
-    const n = raw.sdpMLineIndex;
+  if (raw2.sdpMLineIndex !== void 0 && raw2.sdpMLineIndex !== null) {
+    const n = raw2.sdpMLineIndex;
     if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > 255) return null;
     out.sdpMLineIndex = n;
   }
-  if (raw.usernameFragment !== void 0 && raw.usernameFragment !== null) {
-    if (typeof raw.usernameFragment !== "string" || raw.usernameFragment.length > 128) return null;
-    out.usernameFragment = raw.usernameFragment;
+  if (raw2.usernameFragment !== void 0 && raw2.usernameFragment !== null) {
+    if (typeof raw2.usernameFragment !== "string" || raw2.usernameFragment.length > 128) return null;
+    out.usernameFragment = raw2.usernameFragment;
   }
   return out;
 }
@@ -2794,24 +2799,24 @@ var ALLOWED = {
   bye: ["player", "watcher"],
   fallback: ["watcher"]
 };
-function parseSignal(raw, from) {
-  if (!isRec3(raw) || typeof raw.t !== "string" || !SIGNAL_TYPES.includes(raw.t)) return null;
-  const t2 = raw.t;
+function parseSignal(raw2, from) {
+  if (!isRec3(raw2) || typeof raw2.t !== "string" || !SIGNAL_TYPES.includes(raw2.t)) return null;
+  const t2 = raw2.t;
   if (!ALLOWED[t2].includes(from)) return null;
   let size;
   try {
-    size = JSON.stringify(raw).length;
+    size = JSON.stringify(raw2).length;
   } catch {
     return null;
   }
   if (size > SIGNAL_MAX_BYTES) return null;
   const out = { t: t2 };
   if (t2 === "offer" || t2 === "answer") {
-    if (typeof raw.sdp !== "string" || raw.sdp.length === 0 || raw.sdp.length > SDP_MAX) return null;
-    out.sdp = raw.sdp;
+    if (typeof raw2.sdp !== "string" || raw2.sdp.length === 0 || raw2.sdp.length > SDP_MAX) return null;
+    out.sdp = raw2.sdp;
   } else if (t2 === "ice") {
-    if (raw.candidate !== void 0 && raw.candidate !== null) {
-      const c = parseCandidate(raw.candidate);
+    if (raw2.candidate !== void 0 && raw2.candidate !== null) {
+      const c = parseCandidate(raw2.candidate);
       if (!c) return null;
       out.candidate = c;
     }
@@ -2903,7 +2908,7 @@ var LiveHub = class {
     return out;
   }
   start(watcher, player, requested) {
-    var _a, _b;
+    var _a, _b, _c, _d;
     const cfg = this.d.live;
     if (!cfg.enabled || cfg.maxSessions <= 0) return { ok: false, error: "live_off" };
     if (!this.d.playerOnline(player)) return { ok: false, error: "player_dropped" };
@@ -2937,6 +2942,7 @@ var LiveHub = class {
         params: { fps: cfg.fps, height: cfg.height, bitrate: ceiling, keyframeSeconds: cfg.keyframeSeconds, ...this.playerRates(ceiling) }
       });
       this.recompute(s);
+      if (cfg.notifyPlayer) (_b = (_a = this.d).notify) == null ? void 0 : _b.call(_a, player);
       this.d.log.info(`live: player ${player} is being watched (${this.byPlayer.size}/${cfg.maxSessions} sessions)`);
     } else {
       s.watchers.set(watcher, w);
@@ -2946,7 +2952,7 @@ var LiveHub = class {
       }
     }
     if (w.path === "rtc") this.offerRtc(s, watcher);
-    (_b = (_a = this.d).watchStarted) == null ? void 0 : _b.call(_a, { player: Number(player), watcher: Number(watcher) });
+    (_d = (_c = this.d).watchStarted) == null ? void 0 : _d.call(_c, { player: Number(player), watcher: Number(watcher) });
     return this.answer(s, w);
   }
   offerRtc(s, watcher) {
@@ -3057,10 +3063,10 @@ var LiveHub = class {
     this.d.toPlayer(s.player, { action: "bitrate", sid: s.sid, bitrate: s.bitrate });
   }
   /** `fxshot:lframe` from `src`: relayed to the relay watchers of src's own session only. */
-  frame(src, raw) {
+  frame(src, raw2) {
     const s = this.byPlayer.get(src);
-    if (!s || typeof raw !== "object" || raw === null) return false;
-    const f = raw;
+    if (!s || typeof raw2 !== "object" || raw2 === null) return false;
+    const f = raw2;
     if (f.sid !== s.sid || typeof f.data !== "string" || f.data.length === 0 || typeof f.key !== "boolean") return false;
     if (!Number.isInteger(f.seq) || f.seq < 0 || typeof f.ts !== "number" || !Number.isFinite(f.ts)) return false;
     if (typeof f.codec !== "string" || f.codec.length > 40 || !Number.isInteger(f.width) || !Number.isInteger(f.height)) return false;
@@ -3089,7 +3095,7 @@ var LiveHub = class {
    * `claimed` is the role the sender says it plays; it only decides when both fit, which is an admin watching
    * themselves (src, player and watcher are the same id). It can never grant a role the pairing does not.
    */
-  rtc(src, sid, peer, raw, claimed) {
+  rtc(src, sid, peer, raw2, claimed) {
     var _a, _b;
     if (typeof sid !== "string" || typeof peer !== "string" && typeof peer !== "number") return false;
     const other = String(peer);
@@ -3107,7 +3113,7 @@ var LiveHub = class {
       role = "watcher";
       watcher = src;
     } else return false;
-    const msg = parseSignal(raw, role);
+    const msg = parseSignal(raw2, role);
     if (!msg) return false;
     const w = s.watchers.get(watcher);
     if (!this.budget.take(`${s.sid}:${watcher}`)) {
@@ -3315,14 +3321,14 @@ var import_node_fs6 = require("node:fs");
 // src/shared/cleanup.ts
 var DAY_MS = 864e5;
 var sizeOf = (e) => e.file ? e.bytes : 0;
-function storageOf(entries, r, warnBytes = null) {
+function storageOf(entries, r, defaultWarnBytes = r.warnTotalBytes) {
   let count = 0;
   let bytes = 0;
   for (const e of entries) {
     count++;
     bytes += sizeOf(e);
   }
-  return { count, bytes, warnBytes: warnBytes ?? r.warnTotalBytes, defaultWarnBytes: r.warnTotalBytes, maxBytes: r.maxTotalBytes, days: r.days };
+  return { count, bytes, warnBytes: r.warnTotalBytes, defaultWarnBytes, maxBytes: r.maxTotalBytes, days: r.days };
 }
 function isPlayer(e, p) {
   var _a;
@@ -3403,10 +3409,157 @@ function parseWarnLimitArgs(args) {
   if (gb === null) return null;
   return typeof gb === "number" && Number.isInteger(gb) && gb >= 0 && gb <= WARN_MAX_GB ? gb * 1024 ** 3 : void 0;
 }
-function parseStoredWarnLimit(v) {
-  if (typeof v !== "string" || !/^\d{1,16}$/.test(v)) return null;
-  const n = Number(v);
-  return n <= WARN_MAX_GB * 1024 ** 3 ? n : null;
+
+// src/shared/retention.ts
+var DAY_MS2 = 864e5;
+function selectRetention(entries, policy, nowMs) {
+  const all = [...entries].sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : a.id < b.id ? -1 : 1);
+  const protectedEntry = (e) => policy.keepFlagged && e.flagged === true;
+  const ids = [];
+  const gone = /* @__PURE__ */ new Set();
+  let freed = 0;
+  let byAge = 0;
+  let bySize = 0;
+  if (policy.days > 0) {
+    const cutoff = nowMs - policy.days * DAY_MS2;
+    for (const e of all) {
+      const t2 = Date.parse(e.time);
+      if (Number.isNaN(t2) || t2 >= cutoff || protectedEntry(e)) continue;
+      ids.push(e.id);
+      gone.add(e.id);
+      byAge++;
+      if (e.file) freed += e.bytes;
+    }
+  }
+  if (policy.maxTotalBytes > 0) {
+    let total = 0;
+    for (const e of all) if (e.file && !gone.has(e.id)) total += e.bytes;
+    for (const e of all) {
+      if (total <= policy.maxTotalBytes) break;
+      if (!e.file || gone.has(e.id) || protectedEntry(e)) continue;
+      ids.push(e.id);
+      gone.add(e.id);
+      total -= e.bytes;
+      freed += e.bytes;
+      bySize++;
+    }
+  }
+  return { ids, byAge, bySize, freedBytes: freed };
+}
+
+// src/shared/settings.ts
+var SETTING_GROUPS = {
+  replay: [
+    { path: "replay.enabled", type: "bool" },
+    { path: "replay.seconds", type: "int", min: 5, max: 120, unit: "s" },
+    { path: "replay.fps", type: "pick", min: 5, max: 30, options: [10, 15, 20, 30], unit: "fps" },
+    { path: "replay.height", type: "pick", min: 240, max: 1080, options: [360, 480, 540, 720, 1080], unit: "p" }
+  ],
+  report: [
+    { path: "report.enabled", type: "bool" },
+    { path: "report.screenshot", type: "bool" },
+    { path: "report.replaySeconds", type: "int", min: 1, max: 120, unit: "s" },
+    { path: "report.cooldownSeconds", type: "pick", min: 0, max: 86400, options: [0, 30, 60, 120, 300, 600], unit: "s" },
+    { path: "report.flag", type: "bool" }
+  ],
+  capture: [
+    { path: "defaultClip.duration", type: "int", min: 1, max: 600, unit: "s" },
+    { path: "maxClipSeconds", type: "int", min: 1, max: 600, unit: "s" },
+    { path: "defaultClip.quality", type: "quality", scale: "video" },
+    { path: "defaultClip.height", type: "pick", min: 72, max: 2160, options: [480, 720, 1080, 1440], unit: "p" },
+    { path: "defaultClip.fps", type: "pick", min: 1, max: 60, options: [15, 30, 60], unit: "fps" },
+    { path: "defaultImage.encoding", type: "enum", options: ["png", "jpg", "webp"] },
+    { path: "defaultImage.quality", type: "quality", scale: "image" }
+  ],
+  live: [
+    { path: "live.enabled", type: "bool" },
+    { path: "live.maxHeight", type: "pick", min: 144, max: 1080, options: [360, 480, 720, 1080], unit: "p" },
+    { path: "live.maxFps", type: "pick", min: 1, max: 60, options: [15, 30, 60], unit: "fps" },
+    { path: "live.maxWatchPerAdmin", type: "int", min: 1, max: 9, unit: "" },
+    { path: "live.maxSessions", type: "int", min: 1, max: 32, unit: "" },
+    { path: "live.notifyPlayer", type: "bool" }
+  ],
+  storage: [
+    { path: "retention.days", type: "int", min: 0, max: 3650, unit: "days" },
+    { path: "retention.maxTotalBytes", type: "size" },
+    { path: "retention.warnTotalBytes", type: "size" }
+  ],
+  watermark: [
+    { path: "watermark.enabled", type: "bool" },
+    { path: "watermark.text", type: "text", max: 200 },
+    { path: "watermark.position", type: "enum", options: ["top-left", "top-right", "bottom-left", "bottom-right"] }
+  ]
+};
+var SETTINGS = new Map(Object.values(SETTING_GROUPS).flat().map((s) => [s.path, s]));
+var MAX_SIZE_GB = 10240;
+function checkSetting(s, v) {
+  const int = (min, max) => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : void 0;
+  switch (s.type) {
+    case "bool":
+      return typeof v === "boolean" ? v : void 0;
+    case "int":
+    case "pick":
+      return int(s.min, s.max);
+    case "size":
+      return int(0, MAX_SIZE_GB * 1024 ** 3);
+    case "quality":
+      return typeof v === "number" && v >= 0 && v <= 1 ? v : void 0;
+    case "enum":
+      return typeof v === "string" && s.options.includes(v) ? v : void 0;
+    case "text": {
+      if (typeof v !== "string") return void 0;
+      const text = v.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+      return text === "" || Array.from(text).length > s.max || /^convar:/i.test(text) ? void 0 : text;
+    }
+  }
+}
+function parseSettingsSave(args) {
+  if (typeof args !== "object" || args === null) return null;
+  const { set, dryRun } = args;
+  if (typeof set !== "object" || set === null || Array.isArray(set) || dryRun !== void 0 && typeof dryRun !== "boolean") return null;
+  const out = {};
+  for (const [path, raw2] of Object.entries(set)) {
+    const spec = SETTINGS.get(path);
+    const v = spec && checkSetting(spec, raw2);
+    if (v === void 0) return null;
+    out[path] = v;
+  }
+  return Object.keys(out).length > 0 ? { set: out, dryRun: dryRun === true } : null;
+}
+function parseStoredSettings(text) {
+  const out = {};
+  let o;
+  try {
+    o = JSON.parse(text || "{}");
+  } catch {
+    return out;
+  }
+  if (typeof o !== "object" || o === null) return out;
+  for (const [path, raw2] of Object.entries(o)) {
+    const spec = SETTINGS.get(path);
+    const v = spec && checkSetting(spec, raw2);
+    if (v !== void 0) out[path] = v;
+  }
+  return out;
+}
+var isRec4 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+function overlay(raw2, set) {
+  const out = isRec4(raw2) ? { ...raw2 } : {};
+  for (const [path, v] of Object.entries(set)) {
+    const [a, b] = path.split(".");
+    if (b === void 0) out[a] = v;
+    else out[a] = { ...isRec4(out[a]) ? out[a] : {}, [b]: v };
+  }
+  return out;
+}
+function readSettings(config2) {
+  const out = {};
+  for (const path of SETTINGS.keys()) {
+    const [a, b] = path.split(".");
+    const top = config2[a];
+    out[path] = b === void 0 ? top : top[b];
+  }
+  return out;
 }
 
 // src/server/panel.ts
@@ -3436,23 +3589,16 @@ function toPanelEntry(e, thumb) {
   };
 }
 function permsOf(allowed) {
-  return { panel: allowed(PERM_ACE.panel), capture: allowed(PERM_ACE.capture), live: allowed(PERM_ACE.live), manage: allowed(PERM_ACE.manage) };
+  return { panel: allowed(PERM_ACE.panel), capture: allowed(PERM_ACE.capture), live: allowed(PERM_ACE.live), manage: allowed(PERM_ACE.manage), settings: allowed(PERM_ACE.settings) };
 }
 var ok = (data) => ({ ok: true, data });
 var fail = (error) => ({ ok: false, error });
 function createPanel(deps) {
   const { config: config2, catalog: catalog2 } = deps;
   const perms = (src) => permsOf((ace) => deps.allowed(src, ace));
-  function open(src, start) {
-    return openAt(src, start) === null;
-  }
-  function openAt(src, start) {
-    if (!config2.panel.enabled) return "forbidden";
-    const p = perms(src);
-    if (!p.panel || (start == null ? void 0 : start.tab) === "live" && !p.live) return "forbidden";
-    if ((start == null ? void 0 : start.tab) === "live" && (!config2.live.enabled || config2.live.maxSessions <= 0)) return "live_off";
-    deps.emitOpen(src, {
-      perms: p,
+  function infoFor(src) {
+    return {
+      perms: perms(src),
       locale: config2.locale,
       pageSize: config2.panel.pageSize,
       accent: config2.panel.accent,
@@ -3469,9 +3615,18 @@ function createPanel(deps) {
         fps: config2.live.fps,
         rtcTimeoutSeconds: config2.live.rtcTimeoutSeconds
       },
-      limits: { maxClipSeconds: config2.maxClipSeconds, replaySeconds: config2.replay.seconds, replayMaxAfter: config2.replay.maxAfterSeconds },
-      ...start ? { start } : {}
-    });
+      limits: { maxClipSeconds: config2.maxClipSeconds, replaySeconds: config2.replay.seconds, replayMaxAfter: config2.replay.maxAfterSeconds }
+    };
+  }
+  function open(src, start) {
+    return openAt(src, start) === null;
+  }
+  function openAt(src, start) {
+    if (!config2.panel.enabled) return "forbidden";
+    const p = perms(src);
+    if (!p.panel || (start == null ? void 0 : start.tab) === "live" && !p.live) return "forbidden";
+    if ((start == null ? void 0 : start.tab) === "live" && (!config2.live.enabled || config2.live.maxSessions <= 0)) return "live_off";
+    deps.emitOpen(src, { ...infoFor(src), ...start ? { start } : {} });
     return null;
   }
   async function readThumb(id) {
@@ -3649,7 +3804,25 @@ function createPanel(deps) {
     if (!r || !r.ok) return fail((r == null ? void 0 : r.error) ?? "target_failed");
     return ok({ target: a.target, ...r.url ? { url: r.url } : {} });
   }
-  const storage = async () => ok(storageOf(await catalog2.all(), config2.retention, parseStoredWarnLimit(deps.warnLimit.get())));
+  const storage = async () => ok(storageOf(await catalog2.all(), config2.retention, Number(deps.settings.file["retention.warnTotalBytes"])));
+  function saveSettings(src, set) {
+    const changes = deps.settings.save(set);
+    if (changes.length === 0) return;
+    const show = (v) => JSON.stringify(v);
+    deps.log.info(`panel: ${deps.playerName(src) ?? "?"} (${src}) changed ${changes.map((c) => `${c.path} ${show(c.from)} -> ${show(c.to)}`).join(", ")}`);
+  }
+  async function doSettingsSave(src, args) {
+    const a = parseSettingsSave(args);
+    if (!a) return fail("bad_request");
+    if (a.dryRun) {
+      const all = await catalog2.all();
+      const now = selectRetention(all, config2.retention, Date.now());
+      const then = selectRetention(all, deps.settings.preview(a.set).retention, Date.now());
+      return ok({ count: Math.max(0, then.ids.length - now.ids.length), bytes: Math.max(0, then.freedBytes - now.freedBytes) });
+    }
+    saveSettings(src, a.set);
+    return ok({ ...deps.settings.info(), info: infoFor(src) });
+  }
   let cleaning = false;
   async function doCleanup(src, args) {
     const a = parseCleanupArgs(args, (/* @__PURE__ */ new Date()).toISOString());
@@ -3702,9 +3875,13 @@ function createPanel(deps) {
       case "warnLimit": {
         const bytes = parseWarnLimitArgs(args);
         if (bytes === void 0) return fail("bad_request");
-        deps.warnLimit.set(bytes === null ? null : String(bytes));
+        saveSettings(src, { "retention.warnTotalBytes": bytes ?? deps.settings.file["retention.warnTotalBytes"] });
         return storage();
       }
+      case "settings":
+        return ok(deps.settings.info());
+      case "settingsSave":
+        return doSettingsSave(src, args);
       case "cleanup":
         return doCleanup(src, args);
       case "verify": {
@@ -3965,45 +4142,6 @@ function handleLatentChunk(manager2, source2, args, log2) {
 
 // src/server/maintenance.ts
 var nodePath6 = __toESM(require("node:path"), 1);
-
-// src/shared/retention.ts
-var DAY_MS2 = 864e5;
-function selectRetention(entries, policy, nowMs) {
-  const all = [...entries].sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : a.id < b.id ? -1 : 1);
-  const protectedEntry = (e) => policy.keepFlagged && e.flagged === true;
-  const ids = [];
-  const gone = /* @__PURE__ */ new Set();
-  let freed = 0;
-  let byAge = 0;
-  let bySize = 0;
-  if (policy.days > 0) {
-    const cutoff = nowMs - policy.days * DAY_MS2;
-    for (const e of all) {
-      const t2 = Date.parse(e.time);
-      if (Number.isNaN(t2) || t2 >= cutoff || protectedEntry(e)) continue;
-      ids.push(e.id);
-      gone.add(e.id);
-      byAge++;
-      if (e.file) freed += e.bytes;
-    }
-  }
-  if (policy.maxTotalBytes > 0) {
-    let total = 0;
-    for (const e of all) if (e.file && !gone.has(e.id)) total += e.bytes;
-    for (const e of all) {
-      if (total <= policy.maxTotalBytes) break;
-      if (!e.file || gone.has(e.id) || protectedEntry(e)) continue;
-      ids.push(e.id);
-      gone.add(e.id);
-      total -= e.bytes;
-      freed += e.bytes;
-      bySize++;
-    }
-  }
-  return { ids, byAge, bySize, freedBytes: freed };
-}
-
-// src/server/maintenance.ts
 var TMP_DIR_NAME = ".tmp";
 function tmpDirOf(saveRoot2) {
   return nodePath6.join(saveRoot2, TMP_DIR_NAME);
@@ -4226,6 +4364,42 @@ function createReporter(deps) {
     }
   }
   return { report };
+}
+
+// src/server/settings.ts
+var SECTIONS = ["defaultClip", "defaultImage", "retention", "watermark", "replay", "live", "report"];
+function createSettings(d) {
+  const file = readSettings(d.config);
+  let overrides = parseStoredSettings(d.kvp.get());
+  const configWith = (set) => mergeConfig(overlay(d.raw, set), d.getConvar).config;
+  function apply() {
+    const next = configWith(overrides);
+    d.config.maxClipSeconds = next.maxClipSeconds;
+    for (const s of SECTIONS) Object.assign(d.config[s], next[s]);
+  }
+  const merged = (set) => Object.fromEntries(Object.entries({ ...overrides, ...set }).filter(([p, v]) => v !== file[p]));
+  if (Object.keys(overrides).length > 0) apply();
+  return {
+    file,
+    info: () => ({
+      values: readSettings(d.config),
+      file,
+      changed: Object.keys(overrides),
+      caps: { maxFps: d.config.maxFps, maxVideoHeight: d.config.maxVideoHeight }
+    }),
+    /** what the config would be after `save(set)` */
+    preview: (set) => configWith(merged(set)),
+    /** Stores checked values; returns what really changed (a value can be held back by a limit). */
+    save(set) {
+      const before = readSettings(d.config);
+      overrides = merged(set);
+      d.kvp.set(Object.keys(overrides).length > 0 ? JSON.stringify(overrides) : null);
+      apply();
+      const changes = Object.entries(readSettings(d.config)).filter(([p, v]) => v !== before[p]).map(([path, to]) => ({ path, from: before[path], to }));
+      if (changes.length > 0) d.onChange(changes);
+      return changes;
+    }
+  };
 }
 
 // src/server/targets.ts
@@ -4699,22 +4873,22 @@ async function verifyCapture(deps, idOrFile) {
 // src/server/main.ts
 var resourceName = GetCurrentResourceName();
 function loadConfig() {
-  let raw;
+  let raw2;
   const text = LoadResourceFile(resourceName, "config.json");
   const early = [];
   if (typeof text === "string" && text.trim() !== "") {
     try {
-      raw = JSON.parse(text.replace(/^﻿/, ""));
+      raw2 = JSON.parse(text.replace(/^﻿/, ""));
     } catch (e) {
       early.push(`config.json is not valid JSON (${e instanceof Error ? e.message : String(e)}); using defaults`);
     }
   } else {
     early.push("config.json not found; using defaults");
   }
-  const merged = mergeConfig(raw, (name, def) => GetConvar(name, def ?? ""));
-  return { config: merged.config, warnings: [...early, ...merged.warnings] };
+  const merged = mergeConfig(raw2, (name, def) => GetConvar(name, def ?? ""));
+  return { raw: raw2, config: merged.config, warnings: [...early, ...merged.warnings] };
 }
-var { config, warnings } = loadConfig();
+var { raw, config, warnings } = loadConfig();
 var redact = makeRedactor(config);
 var log = {
   info: (m) => console.log(`[fxshot] ${redact(m)}`),
@@ -4722,6 +4896,27 @@ var log = {
   error: (m) => console.error(`[fxshot] ${redact(m)}`)
 };
 for (const w of new Set(warnings)) log.warn(w);
+var oldWarnLimit = GetResourceKvpString("warnTotalBytes");
+if (oldWarnLimit) {
+  if (!GetResourceKvpString("settings")) SetResourceKvp("settings", JSON.stringify({ "retention.warnTotalBytes": Number(oldWarnLimit) }));
+  DeleteResourceKvp("warnTotalBytes");
+}
+var settings = createSettings({
+  config,
+  raw,
+  getConvar: (name, def) => GetConvar(name, def ?? ""),
+  kvp: {
+    get: () => GetResourceKvpString("settings"),
+    set: (v) => v === null ? DeleteResourceKvp("settings") : SetResourceKvp("settings", v)
+  },
+  onChange: (changes) => {
+    const touched = (section) => changes.some((c) => c.path.startsWith(`${section}.`));
+    if (touched("replay") || touched("watermark")) pushSettingsToAll();
+    if (touched("live") && !config.live.enabled) liveHub.stopAll("stopped");
+    if (config.report.enabled) registerReportCommand();
+  }
+});
+if (settings.info().changed.length > 0) log.info(`changed in the panel, instead of config.json: ${settings.info().changed.join(", ")}`);
 var ownPath = GetResourcePath(resourceName) || process.cwd();
 function storageDir(key, dir, fallback) {
   const r = resolveStorageDir(dir, ownPath, (n) => GetResourcePath(n));
@@ -4816,6 +5011,7 @@ var liveHub = new LiveHub({
   toRtc: (dest, sid, peer, role, msg) => emitNet("fxshot:rtc", dest, sid, peer, msg, role),
   changed: (w, info) => emitNet("fxshot:panel:ev", w, "liveParams", info),
   ended: (w, info) => emitNet("fxshot:panel:ev", w, "liveEnded", info),
+  notify: (p) => emitNet("chat:addMessage", p, { color: [90, 200, 120], args: ["fxshot", t(config.locale, "live.notice")] }),
   watchStarted: (info) => emitLocal("fxshot:watchStarted", info),
   watchStopped: (info) => emitLocal("fxshot:watchStopped", info),
   log
@@ -4860,10 +5056,7 @@ var panel = createPanel({
   },
   emitEv: (src, name, data) => emitNet("fxshot:panel:ev", src, name, data),
   emitOpen: (src, payload) => emitNet("fxshot:panel:open", src, payload),
-  warnLimit: {
-    get: () => GetResourceKvpString("warnTotalBytes"),
-    set: (v) => v === null ? DeleteResourceKvp("warnTotalBytes") : SetResourceKvp("warnTotalBytes", v)
-  },
+  settings,
   log
 });
 onNet("fxshot:panel", (op, rid, args) => {
@@ -4920,7 +5113,10 @@ on("playerJoining", () => {
   setTimeout(() => pushSettings(src), 1e4);
 });
 onNet("fxshot:cfgRequest", () => pushSettings(String(source)));
-for (let i = 0, n = GetNumPlayerIndices(); i < n; i++) pushSettings(GetPlayerFromIndex(i));
+function pushSettingsToAll() {
+  for (let i = 0, n = GetNumPlayerIndices(); i < n; i++) pushSettings(GetPlayerFromIndex(i));
+}
+pushSettingsToAll();
 void (async () => {
   try {
     await startupCleanup(saveRoot, log);
@@ -4999,6 +5195,7 @@ if (config.compat.aliasScreenshotBasicExports && resourceName !== FOREIGN) {
     });
   }
 }
+var reportCommand = false;
 function reply(src, msg) {
   log.info(msg);
   if (src > 0) emitNet("chat:addMessage", src, { color: [90, 200, 120], args: ["fxshot", msg] });
@@ -5089,11 +5286,14 @@ if (config.commands.enabled) {
     true
   );
 }
-if (config.report.enabled) {
+function registerReportCommand() {
+  if (reportCommand) return;
+  reportCommand = true;
   RegisterCommand(config.report.command, (src, args) => {
     if (src > 0) reporter.report(src, args.join(" "));
   }, false);
 }
+if (config.report.enabled) registerReportCommand();
 log.info(`ready (saveDir ${saveRoot}, ${Object.keys(config.targets).length} named target(s))`);
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

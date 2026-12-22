@@ -10,6 +10,8 @@ import type { IconName } from './icon-names';
 import { GalleryTab } from './gallery';
 import { LiveTab } from './livetab';
 import type { MediaMsg } from './media';
+import { SettingsTab } from './settings';
+import type { SettingsInfo } from '../../shared/settings';
 import { PlayersTab } from './players';
 import { Rpc } from './rpc';
 import type { Post } from './rpc';
@@ -23,6 +25,7 @@ interface Built {
   players: PlayersTab;
   gallery: GalleryTab;
   live: LiveTab | null;
+  settings: SettingsTab | null;
   viewer: Viewer;
   tooltips: Tooltips;
   tabs: Map<TabId, { btn: HTMLElement; page: HTMLElement }>;
@@ -115,7 +118,8 @@ export class PanelApp {
     else void b.players.openPlayer(s.player);
   }
 
-  private open(info: PanelInfo): void {
+  /** `toasts`: the list of the panel this one replaces, so its messages stay up. */
+  private open(info: PanelInfo, toasts: HTMLElement = h('div', { class: 'toasts' })): void {
     if (this.b) this.teardown();
     if (this.closeTimer) clearTimeout(this.closeTimer);
     this.closeTimer = null;
@@ -130,7 +134,6 @@ export class PanelApp {
     root.style.setProperty('--accent-40', hexToRgba(accent, 0.4));
 
     const rpc = new Rpc(this.post);
-    const toasts = h('div', { class: 'toasts' });
     const toast = new Toaster(toasts);
     const win = h('div', { class: 'win' });
     let built: Built;
@@ -158,6 +161,7 @@ export class PanelApp {
     });
     const liveOn = info.perms.live && info.features.live;
     const live = liveOn ? new LiveTab(ctx, () => players.getPlayers()) : null;
+    const settings = info.perms.settings ? new SettingsTab(ctx, (now) => this.settingsSaved(now)) : null;
 
     const tabs = new Map<TabId, { btn: HTMLElement; page: HTMLElement }>();
     const counts = new Map<TabId, HTMLElement>();
@@ -172,6 +176,7 @@ export class PanelApp {
     add('players', 'tab.players', 'users', players.el);
     add('gallery', 'tab.gallery', 'photo', gallery.el);
     if (live) add('live', 'tab.live', 'broadcast', live.el, true);
+    if (settings) add('settings', 'tab.settings', 'settings', settings.el);
 
     const setCount = (id: TabId, text: string, live = false) => {
       const el = counts.get(id);
@@ -195,6 +200,7 @@ export class PanelApp {
       perms.capture && chip(t('perm.capture'), 'blue'),
       perms.live && info.features.live && chip(t('perm.live'), 'red'),
       perms.manage && chip(t('perm.manage'), 'violet'),
+      perms.settings && chip(t('perm.settings'), 'teal'),
     ].filter(Boolean) as HTMLElement[];
     if (permChips.length === 0) permChips.push(chip(t('perm.view')));
     const adminName = info.admin?.name || 'Admin';
@@ -219,7 +225,7 @@ export class PanelApp {
     const tooltips = new Tooltips(root);
     root.classList.add('open');
 
-    built = { info, rpc, players, gallery, live, viewer, tooltips, tabs, current: 'players' };
+    built = { info, rpc, players, gallery, live, settings, viewer, tooltips, tabs, current: 'players' };
     this.b = built;
     this.show('players');
     this.keyHandler = (e) => {
@@ -253,14 +259,42 @@ export class PanelApp {
     }
     b.players.setActive(id === 'players');
     b.gallery.setActive(id === 'gallery');
+    b.settings?.setActive(id === 'settings');
     if (id === 'live' && b.live) {
       if (b.players.getPlayers().length === 0) void b.players.refresh().then(() => b.live?.setActive(true));
       else b.live.setActive(true);
     }
   }
 
+  /**
+   * Settings were saved. The tabs are built from `info` (replay buttons, live tab, limits), so build the panel again
+   * when that changed; not while somebody is being watched, then the next opening shows it.
+   */
+  private settingsSaved(info: PanelInfo): void {
+    const b = this.b;
+    if (!b) return;
+    const shape = (i: PanelInfo) => JSON.stringify([i.features, i.limits, i.live]);
+    if (shape(info) === shape(b.info) || b.live?.active) return void b.gallery.checkStorage();
+    const data = b.settings?.current;
+    const scroll = b.settings?.scroll;
+    this.open(info, this.root?.querySelector<HTMLElement>('.toasts') ?? undefined);
+    this.root?.querySelector('.win')?.classList.add('still');
+    if (data) this.b?.settings?.use(data, scroll);
+    this.show('settings');
+  }
+
   /** Close button / ESC: tell the client (drops NUI focus), then hide. */
   private requestClose(): void {
+    const b = this.b;
+    const win = this.root?.querySelector<HTMLElement>('.win');
+    if (b?.settings?.dirty && win) {
+      void confirmDialog(win, { title: t('set.leaveTitle'), text: t('set.leaveText'), confirm: t('set.leaveYes'), tone: 'warn' }).then((yes) => yes && this.b === b && this.closeNow());
+      return;
+    }
+    this.closeNow();
+  }
+
+  private closeNow(): void {
     void this.post('fxshot_panel', { op: 'close' });
     this.hide();
   }

@@ -2,7 +2,7 @@
 // No FiveM globals: everything is injected (see PanelDeps) so the op logic runs under test with fakes.
 import { promises as fsp } from 'node:fs';
 import type { CatalogEntry, CatalogPage, CatalogQuery } from '../shared/catalog';
-import { parseCleanupArgs, parseStoredWarnLimit, parseWarnLimitArgs, selectCleanup, storageOf } from '../shared/cleanup';
+import { parseCleanupArgs, parseWarnLimitArgs, selectCleanup, storageOf } from '../shared/cleanup';
 import type { DiscordLinks } from './discordlink';
 import type { Config } from '../shared/config';
 import { applyImageDefaults } from '../shared/options';
@@ -20,11 +20,15 @@ import {
   parsePlayerArgs,
   parseSendToArgs,
 } from '../shared/panelops';
-import type { PanelEntry, PanelError, PanelOp, PanelPerm, PanelPerms, PanelResult, PanelStart } from '../shared/panelops';
+import { selectRetention } from '../shared/retention';
+import { parseSettingsSave } from '../shared/settings';
+import type { SettingValues } from '../shared/settings';
+import type { PanelEntry, PanelError, PanelInfo, PanelOp, PanelPerm, PanelPerms, PanelResult, PanelStart } from '../shared/panelops';
 import type { CaptureKind } from '../shared/protocol';
 import type { LiveHub } from './livehub';
 import type { MediaStreamer } from './mediastream';
 import type { CaptureResult, RequestCallback, RequestParams } from './requests';
+import type { Settings } from './settings';
 import type { Capture, Logger, TargetResult } from './targets';
 import type { VerifyResult } from './verify';
 
@@ -95,13 +99,13 @@ export interface PanelDeps {
   emitEv: (src: string, name: string, data: unknown) => void;
   /** `emitNet('fxshot:panel:open', ...)` */
   emitOpen: (src: string, payload: unknown) => void;
-  /** The storage warning limit set in the panel (resource KVP); null = none, config.json counts */
-  warnLimit: { get: () => string | null | undefined; set: (v: string | null) => void };
+  /** config.json values changed in the panel */
+  settings: Settings;
   log: Logger;
 }
 
 export function permsOf(allowed: (ace: string) => boolean): PanelPerms {
-  return { panel: allowed(PERM_ACE.panel), capture: allowed(PERM_ACE.capture), live: allowed(PERM_ACE.live), manage: allowed(PERM_ACE.manage) };
+  return { panel: allowed(PERM_ACE.panel), capture: allowed(PERM_ACE.capture), live: allowed(PERM_ACE.live), manage: allowed(PERM_ACE.manage), settings: allowed(PERM_ACE.settings) };
 }
 
 const ok = <T>(data: T): PanelResult<T> => ({ ok: true, data });
@@ -112,19 +116,9 @@ export function createPanel(deps: PanelDeps) {
 
   const perms = (src: string) => permsOf((ace) => deps.allowed(src, ace));
 
-  /** `/fxpanel`: opens the panel for admins with `fxshot.panel`. Returns false when refused. */
-  function open(src: string, start?: PanelStart): boolean {
-    return openAt(src, start) === null;
-  }
-
-  /** The same for the exports: null when it opened, else the reason. */
-  function openAt(src: string, start?: PanelStart): PanelError | null {
-    if (!config.panel.enabled) return 'forbidden';
-    const p = perms(src);
-    if (!p.panel || (start?.tab === 'live' && !p.live)) return 'forbidden';
-    if (start?.tab === 'live' && (!config.live.enabled || config.live.maxSessions <= 0)) return 'live_off';
-    deps.emitOpen(src, {
-      perms: p,
+  function infoFor(src: string): PanelInfo {
+    return {
+      perms: perms(src),
       locale: config.locale,
       pageSize: config.panel.pageSize,
       accent: config.panel.accent,
@@ -142,8 +136,21 @@ export function createPanel(deps: PanelDeps) {
         rtcTimeoutSeconds: config.live.rtcTimeoutSeconds,
       },
       limits: { maxClipSeconds: config.maxClipSeconds, replaySeconds: config.replay.seconds, replayMaxAfter: config.replay.maxAfterSeconds },
-      ...(start ? { start } : {}),
-    });
+    };
+  }
+
+  /** `/fxpanel`: opens the panel for admins with `fxshot.panel`. Returns false when refused. */
+  function open(src: string, start?: PanelStart): boolean {
+    return openAt(src, start) === null;
+  }
+
+  /** The same for the exports: null when it opened, else the reason. */
+  function openAt(src: string, start?: PanelStart): PanelError | null {
+    if (!config.panel.enabled) return 'forbidden';
+    const p = perms(src);
+    if (!p.panel || (start?.tab === 'live' && !p.live)) return 'forbidden';
+    if (start?.tab === 'live' && (!config.live.enabled || config.live.maxSessions <= 0)) return 'live_off';
+    deps.emitOpen(src, { ...infoFor(src), ...(start ? { start } : {}) });
     return null;
   }
 
@@ -341,7 +348,29 @@ export function createPanel(deps: PanelDeps) {
     return ok({ target: a.target, ...(r.url ? { url: r.url } : {}) });
   }
 
-  const storage = async () => ok(storageOf(await catalog.all(), config.retention, parseStoredWarnLimit(deps.warnLimit.get())));
+  const storage = async () => ok(storageOf(await catalog.all(), config.retention, Number(deps.settings.file['retention.warnTotalBytes'])));
+
+  /** Stores settings and writes who changed what to the server console. */
+  function saveSettings(src: string, set: SettingValues): void {
+    const changes = deps.settings.save(set);
+    if (changes.length === 0) return;
+    const show = (v: unknown) => JSON.stringify(v);
+    deps.log.info(`panel: ${deps.playerName(src) ?? '?'} (${src}) changed ${changes.map((c) => `${c.path} ${show(c.from)} -> ${show(c.to)}`).join(', ')}`);
+  }
+
+  /** `settingsSave`: `dryRun` tells how many more captures the automatic deletion would take with these values. */
+  async function doSettingsSave(src: string, args: unknown): Promise<PanelResult> {
+    const a = parseSettingsSave(args);
+    if (!a) return fail('bad_request');
+    if (a.dryRun) {
+      const all = await catalog.all();
+      const now = selectRetention(all, config.retention, Date.now());
+      const then = selectRetention(all, deps.settings.preview(a.set).retention, Date.now());
+      return ok({ count: Math.max(0, then.ids.length - now.ids.length), bytes: Math.max(0, then.freedBytes - now.freedBytes) });
+    }
+    saveSettings(src, a.set);
+    return ok({ ...deps.settings.info(), info: infoFor(src) });
+  }
 
   let cleaning = false;
   /** `cleanup`: bulk delete. `dryRun` only counts; the real run repeats the filter with `until` / `through` of that answer. */
@@ -399,9 +428,13 @@ export function createPanel(deps: PanelDeps) {
       case 'warnLimit': {
         const bytes = parseWarnLimitArgs(args);
         if (bytes === undefined) return fail('bad_request');
-        deps.warnLimit.set(bytes === null ? null : String(bytes));
+        saveSettings(src, { 'retention.warnTotalBytes': bytes ?? deps.settings.file['retention.warnTotalBytes']! });
         return storage();
       }
+      case 'settings':
+        return ok(deps.settings.info());
+      case 'settingsSave':
+        return doSettingsSave(src, args);
       case 'cleanup':
         return doCleanup(src, args);
       case 'verify': {

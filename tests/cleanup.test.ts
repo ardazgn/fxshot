@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CatalogEntry } from '../src/shared/catalog';
-import { amountFilter, parseCleanupArgs, parseStoredWarnLimit, parseWarnLimitArgs, selectCleanup, storageOf } from '../src/shared/cleanup';
+import { amountFilter, parseCleanupArgs, parseWarnLimitArgs, selectCleanup, storageOf } from '../src/shared/cleanup';
 import type { CleanupFilter } from '../src/shared/cleanup';
 
 const NOW = '2026-12-22T12:00:00.000Z';
@@ -60,13 +60,12 @@ describe('parseCleanupArgs', () => {
 
 it('storageOf counts files on disk only', () => {
   expect(storageOf(ALL, { warnTotalBytes: 5, maxTotalBytes: 9, days: 30 })).toEqual({ count: 5, bytes: 510, warnBytes: 5, defaultWarnBytes: 5, maxBytes: 9, days: 30 });
-  expect(storageOf([], { warnTotalBytes: 5, maxTotalBytes: 9, days: 30 }, 0)).toMatchObject({ warnBytes: 0, defaultWarnBytes: 5 });
+  expect(storageOf([], { warnTotalBytes: 0, maxTotalBytes: 9, days: 30 }, 5)).toMatchObject({ warnBytes: 0, defaultWarnBytes: 5 });
 });
 
 it('warning limit: whole GB, 0 = off, null = config.json', () => {
   expect([0, 1, 25, null].map((gb) => parseWarnLimitArgs({ gb }))).toEqual([0, 1024 ** 3, 25 * 1024 ** 3, null]);
   for (const bad of [undefined, null, {}, { gb: -1 }, { gb: 1.5 }, { gb: '5' }, { gb: 1e9 }, { gb: NaN }]) expect(parseWarnLimitArgs(bad)).toBeUndefined();
-  expect(['0', '1073741824', null, undefined, '', 'x', '-1', '9999999999999999'].map(parseStoredWarnLimit)).toEqual([0, 1024 ** 3, null, null, null, null, null, null]);
 });
 
 it('amount choices', () => {
